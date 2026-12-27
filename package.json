@@ -1,7 +1,7 @@
 {
-  "name": "devtinder",
+  "name": "devmajlis-api",
   "version": "1.0.0",
-  "description": "tinder for devs",
+  "description": "Backend API for DevMajlis, a networking app for developers",
   "main": "index.js",
   "scripts": {
     "start": "node src/app.js",
