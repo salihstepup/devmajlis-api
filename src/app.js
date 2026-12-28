@@ -1,27 +1,35 @@
 const express = require("express");
 const app = express();
 const adminAuth = require("./middlewares/auth");
-app.use("/user", adminAuth);
 
-app.get("/user/profile", (req, res) => {
-  res.send("user profile");
-});
-app.get("/user/deleteUser", (req, res) => {
-  res.send("User deleted");
-});
-app.get("/user/errorhandling", (req, res) => {
+const User = require("./models/user");
+const connectDB = require("./config/database");
+app.use("/user", adminAuth); //dummy middleware for authentication
+app.post("/signup", async (req, res) => {
   try {
-    throw new Error("this is a custom error");
-    res.send("this is error");
+    const userObj = {
+      firstName: "Salih chai",
+      lastName: "Mohammed",
+      password: "12344",
+      emailId: "salih@example.com",
+    };
+
+    const UserInstance = new User(userObj); // creating a new instance of the user model with the user object
+    await UserInstance.save(); //it returns a promise so use await using save method to save the user object to the database
+
+    res.status(200).send("user created succesfully");
   } catch (err) {
-    res.status(500).send(err.message);
+    res.status(500).send("Error creating user:" + err.message);
   }
 });
-app.use("/", (err, req, res, next) => {
-  if (err) {
-    res.status(500).send("Internal server error");
-  }
-});
-app.listen(3001, () => {
-  console.log("server is running port on 3001");
-});
+
+connectDB()
+  .then(() => {
+    console.log("Database connected successfully");
+    app.listen(3001, () => {
+      console.log("Server is running on port 3001");
+    });
+  })
+  .catch((err) => {
+    console.log("Database connection failed", err.message);
+  });
