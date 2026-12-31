@@ -44,6 +44,7 @@ const userSchema = new mongoose.Schema(
     gender: {
       type: String,
       validate(value) {
+        //using cusatm validatn
         if (!["male", "female", "others"].includes(value)) {
           throw new Error("gender not valid");
         }
@@ -55,6 +56,7 @@ const userSchema = new mongoose.Schema(
         "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_960_720.png",
       validate(value) {
         if (!validator.isURL(value)) {
+          //using validator lib
           throw new Error("Invalid photo URL" + value);
         }
       },

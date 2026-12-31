@@ -1,30 +1,52 @@
 const express = require("express");
 const app = express();
 const adminAuth = require("./middlewares/auth");
-
+const bcrypt = require("bcrypt");
 const User = require("./models/user");
 const connectDB = require("./config/database");
 //app.use("/user", adminAuth); //dummy middleware for authentication
 
+const { validateSignUpData } = require("./utils/validation");
+
 app.use(express.json()); //middleware to parse incoming JSON requests
-app.post("/signup", async (req, res) => {
-  try {
-    const userObj = req.body; //getting the user object from the request body (postman or frontend)
+// app.post("/signup", async (req, res) => {
+//   try {
+//     //validation of data
 
-    const UserInstance = new User(userObj); // creating a new instance of the user model with the user object
-    await UserInstance.save(); //it returns a promise so use await using save method to save the user object to the database
+//     validateSignupData(req); //every req com under checking
+//     console.log("sal", req);
+//     const { firstName, lastName, emailId, password } = req.body;
+//     //Encrypt the password
 
-    res.status(200).send("user created succesfully");
-  } catch (err) {
-    if (err.code === 11000) {
-      //error due to duplicate, id duplicate comes wll get this code error
-      return res.status(409).send("Email already exists");
-    }
-  }
-  // catch (err) {
-  //   res.status(500).send("Error creating user:" + err.message);
-  // }
-});
+//     const passwordHash = await bcrypt.Hash(password, 10);
+
+//     console.log("hash", passwordHash);
+
+//     //create a new instance of the user model
+
+//     //const userObj = req.body; //getting the user object from the request body (postman or frontend)
+
+//     const UserInstance = new User({
+//       firstName,
+//       lastName,
+//       emailId,
+//       password: passwordHash,
+//     }); // creating a new instance of the user model with the user object
+//     await UserInstance.save(); //it returns a promise so use await using save method to save the user object to the database
+
+//     res.status(200).send("user created succesfully");
+//   } catch (err) {
+//     if (err.code === 11000) {
+//       //error due to duplicate, id duplicate comes wll get this code error
+//       return res.status(409).send("Email already exists");
+//     }
+//     res.status(400).send("ERROR", +err.message);
+//   }
+
+//   // catch (err) {
+//   //   res.status(500).send("Error creating user:" + err.message);
+//   // }
+// });
 //   try {
 //     const userObj = {
 //       firstName: "Salih chai",
@@ -43,7 +65,68 @@ app.post("/signup", async (req, res) => {
 // });
 
 //Get user by email
+app.post("/signup", async (req, res) => {
+  try {
+    // 1. Validate incoming data
+    validateSignUpData(req); //req used here beco in this fn we are using req.body, if we use req,body here then in fn use data
 
+    // 2. Extract user details
+    const { firstName, lastName, emailId, password } = req.body;
+
+    // 3. Hash the password
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // 4. Create a new user instance
+    const user = new User({
+      firstName,
+      lastName,
+      emailId,
+      password: passwordHash,
+    });
+
+    // 5. Save user to database
+    await user.save();
+
+    // 6. Send success response
+    return res.status(201).send("User created successfully");
+  } catch (err) {
+    console.error("Signup Error:", err.message);
+
+    // Handle duplicate email
+    if (err.code === 11000) {
+      return res.status(409).send("Email already exists");
+    }
+
+    // Handle validation errors
+    return res.status(400).send("Signup failed: " + err.message);
+  }
+});
+
+//login a user
+
+app.post("/login", async (req, res) => {
+  try {
+    const { emailId, password } = req.body;
+    const userlogin = await User.findOne({ emailId: emailId }); //findOne() returns the entire matching document.
+
+    if (!userlogin) {
+      throw new Error("EMail id is not present");
+    }
+    // Compare entered password with stored hashed password
+    const IspasswordValid = await bcrypt.compare(password, userlogin.password); //findOne() returns the entire matching document.
+
+    // true; // Password matches
+    // false; // Password doesn't match
+
+    if (IspasswordValid) {
+      res.status(200).send("user login succesfully");
+    } else {
+      throw new Error("password incorrect");
+    }
+  } catch (err) {
+    res.status(404).send("ERROR : " + err.message);
+  }
+});
 app.get("/user", async (req, res) => {
   try {
     const emailuser = req.body.emailId; //getting the emailId from the request body (postman or frontend)
