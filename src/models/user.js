@@ -1,22 +1,77 @@
 const mongoose = require("mongoose");
 
-const userSchema = new mongoose.Schema({
-  firstName: {
-    type: String,
+const validator = require("validator");
+const userSchema = new mongoose.Schema(
+  {
+    firstName: {
+      type: String,
+      required: true,
+      minlength: 3, //minimum length of the first name should be 3 characters
+      maxlength: 50,
+    },
+    lastName: {
+      type: String,
+    },
+    password: {
+      type: String,
+      required: true,
+      validate(value) {
+        if (!validator.isStrongPassword) {
+          throw new Error("suggest a strong password");
+        }
+      },
+    },
+    emailId: {
+      type: String,
+      lowercase: true, //convert the email to lowercase before saving it to the database
+      unique: true, //one email at atime
+      required: true,
+      trim: true, //remove whitespace from the beginning and end of the email before saving it to the database
+      validate(value) {
+        //custom validation usng pkg validator
+        if (!validator.isEmail(value)) {
+          throw new Error("Invalid email");
+        }
+      },
+    },
+    phoneNumber: {
+      type: String,
+    },
+    age: {
+      type: Number,
+      min: 18,
+    },
+    gender: {
+      type: String,
+      validate(value) {
+        if (!["male", "female", "others"].includes(value)) {
+          throw new Error("gender not valid");
+        }
+      },
+    },
+    photourl: {
+      type: String,
+      default:
+        "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_960_720.png",
+      validate(value) {
+        if (!validator.isURL(value)) {
+          throw new Error("Invalid photo URL" + value);
+        }
+      },
+    },
+    about: {
+      type: String,
+      default: "Im a developer",
+    },
+    skills: {
+      type: [String], //array of strings
+    },
+    // createdAt: {
+    //   type: String,
+    // },
   },
-  lastName: {
-    type: String,
-  },
-  password: {
-    type: String,
-  },
-  emailId: {
-    type: String,
-  },
-  phoneNumber: {
-    type: String,
-  },
-});
+  { timestamps: true }, //used to get created and updated time
+);
 
 const User = mongoose.model("User", userSchema); //model name is "User" and it will create a collection called "users" in the database
 module.exports = User;

@@ -16,8 +16,14 @@ app.post("/signup", async (req, res) => {
 
     res.status(200).send("user created succesfully");
   } catch (err) {
-    res.status(500).send("Error creating user:" + err.message);
+    if (err.code === 11000) {
+      //error due to duplicate, id duplicate comes wll get this code error
+      return res.status(409).send("Email already exists");
+    }
   }
+  // catch (err) {
+  //   res.status(500).send("Error creating user:" + err.message);
+  // }
 });
 //   try {
 //     const userObj = {
@@ -95,21 +101,94 @@ app.delete("/user", async (req, res) => {
 //update data of the user
 
 app.patch("/user", async (req, res) => {
-  const UpdateUserId = req.body.userId; //reading the userId from the request body (postman or frontend)
-  const updatedData = req.body; //reading the updated data from the request body (postman or frontend)
-  console.log("updatedData", updatedData);
   try {
-    //
-    await User.findByIdAndUpdate(UpdateUserId, updatedData, { new: true }); //return the updated document new true will return the updated document instead of the old one but not compulsory to use it
-    res.status(200).send("user updated succesfully");
+    // Get userId separately from the update fields
+    const { userId, ...updatedData } = req.body;
+
+    // 1. Check userId
+    if (!userId) {
+      return res.status(400).send("Please provide userId");
+    }
+
+    // 2. Allowed fields
+    const ALLOWED_UPDATES = ["photourl", "about", "gender", "age", "skills"];
+
+    // 3. Check whether all update fields are allowed
+    const isUpdateAllowed = Object.keys(updatedData).every((key) =>
+      ALLOWED_UPDATES.includes(key),
+    );
+
+    if (!isUpdateAllowed || Object.keys(updatedData).length === 0) {
+      return res.status(400).send("Update not allowed");
+    }
+
+    // 4. Validate skills (maximum 10)
+    if (updatedData.skills && updatedData.skills.length > 10) {
+      return res.status(400).send("Maximum 10 skills allowed");
+    }
+
+    // 5. Update user in MongoDB
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { $set: updatedData },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    // 6. Check whether user exists
+    if (!updatedUser) {
+      return res.status(404).send("User not found");
+    }
+
+    // 7. Send response
+    res.status(200).json({
+      message: "User updated successfully",
+      data: updatedUser,
+    });
   } catch (err) {
-    res.status(500).send("Error updating user:" + err.message);
+    res.status(500).send("Error updating user: " + err.message);
   }
 });
 
+// app.patch("/user", async (req, res) => {
+//   //app.patch("/user:userId", async (req, res) => {// in case we giving params at that acse handlmng lyk this
+//   //const userId = req.params?.userId;
+//   const UpdateUserId = req.body.userId; //reading the userId from the request body (postman or frontend)
+//   const updatedData = req.body; //reading the updated data from the request body (postman or frontend)
+//   console.log("updatedData", updatedData);
+//   try {
+//     const ALLOWED_UPDATES = ["photourl", "about", "gender", "age", "skills"];
+//     const isUpdateAllowed = Object.keys(updatedData).every((k) =>
+//       ALLOWED_UPDATES.includes(k),
+//     ); //every array fn  using bool value
+//     if (!isUpdateAllowed) {
+//       throw new Error("Update not allowed");
+//     }
+
+//     // if (updatedData?.skills.length > 10) {
+//     //   //api validation
+//     //   throw new Error("More than 10 skills not allowed");
+//     // }
+//     if (updatedData.skills && updatedData.skills.length > 10) {
+//       return res.status(400).send("Maximum 10 skills allowed");
+//     }
+
+//     await User.findByIdAndUpdate(UpdateUserId, updatedData, {
+//       new: true,
+//       runValidators: true, //use to update old documents also
+//     }); //return the updated document new true will return the updated document instead of the old one but not compulsory to use it
+//     res.status(200).send("user updated succesfully");
+//   } catch (err) {
+//     res.status(500).send("Error updating user:" + err.message);
+//   }
+// });
+//console.log(await User.listIndexes());
 connectDB()
-  .then(() => {
+  .then(async () => {
     console.log("Database connected successfully");
+    await User.createIndexes(); //builds the index before the server starts.
     app.listen(3001, () => {
       console.log("Server is running on port 3001");
     });
